@@ -54,10 +54,15 @@ table.t input{width:100%;padding:5px 7px}table.t input.n{width:70px;text-align:c
 <label>Kelas<select id="ut"><option>X</option><option>XI</option><option>XII</option></select></label><label>Jurusan<select id="uj"></select></label>
 <label>Rombel<select id="ur"><option value="">Semua</option><option>1</option><option>2</option><option>3</option></select></label>
 <label>Semester<select id="us"><option>Gasal</option><option>Genap</option></select></label>
-<label>Tampilan<select id="um" style="min-width:200px"><option value="">Seluruh Mata Pelajaran</option></select></label>
+<label>Tampilan<select id="um" style="min-width:200px"></select></label>
 <label>Cari<input id="uq" placeholder="nama / NIS"></label><button class="b g hide" id="usv" onclick="saveSu()">💾 Simpan Susulan</button><button class="b l hide" id="usc" onclick="copySu()">📋 Salin ke Sheet Susulan</button></div>
 <div class="lg2"><span class="z0">Belum ada nilai</span><span class="z2">Sudah ada nilai</span><b id="usi"></b> • Admin: isi nilai di kolom "Susulan", tekan Enter untuk turun ke siswa berikutnya.</div>
 <div class="sc" id="ub" style="max-height:68vh;overflow:auto"></div></div></section>
+<section id="p-nsus" class="hide"><div class="card"><div class="row">
+<label>Kelas<select id="nt"><option value="">Semua</option><option>X</option><option>XI</option><option>XII</option></select></label>
+<label>Semester<select id="nsm"><option value="">Semua</option><option>Gasal</option><option>Genap</option></select></label>
+<label>Cari<input id="nq" placeholder="nama / NIS / mapel"></label></div>
+<div class="lg2"><b id="nsi"></b> • Nilai yang masuk setelah legger diproses (sumber: sheet Susulan).</div><div class="sc" id="nb"></div></div></section>
 <section id="p-rank" class="hide"><div class="card"><div class="row">
 <label>Lingkup<select id="gl"><option value="kelas">Per Kelas</option><option value="jurusan">Per Jurusan</option><option value="angkatan">Per Angkatan</option></select></label>
 <label>Angkatan<select id="gt"><option>X</option><option>XI</option><option>XII</option></select></label><label id="gjw">Jurusan<select id="gj"></select></label>
@@ -82,13 +87,13 @@ rpc('init').then(d=>{D=d;
  const J=[['','Semua Jurusan'],...Object.keys(D.jur).map(c=>[c,D.jur[c][0]])];
  $('#hm').innerHTML=mOpts();$('#hj').innerHTML=opt(J);$('#lj').innerHTML=opt(Object.keys(D.jur).map(c=>[c,D.jur[c][0]]));
  ['hm','hj','hk','hs'].forEach(i=>$('#'+i).onchange=i=='hk'||i=='hs'?stat:()=>{hk();stat()});
- $('#lt').onchange=lm;lm();hk();stat();nav();suInit(J);rkInit();
+ $('#lt').onchange=lm;lm();hk();stat();nav();suInit(J);rkInit();nsInit();
  $('#q').onkeydown=e=>{if(e.key=='Enter')cari()};
 });
-function nav(){const p=[['home','📊 Beranda'],['susulan','📝 Susulan'],['rank','🏆 Peringkat'],['cari','🔍 Cari Siswa'],['legger','🖨 Legger PSAS'],['admin',TOK?'⚙ Admin':'🔐 Admin']];
+function nav(){const p=[['home','📊 Beranda'],['susulan','📝 Susulan'],['nsus','🗂 Nilai Susulan'],['rank','🏆 Peringkat'],['cari','🔍 Cari Siswa'],['legger','🖨 Legger PSAS'],['admin',TOK?'⚙ Admin':'🔐 Admin']];
  $('#nav').innerHTML=p.map(x=>`<button class="${x[0]==page?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('');
  $$('main>section').forEach(s=>s.classList.toggle('hide',s.id!='p-'+page))}
-function go(p){page=p;nav();if(p=='admin')adm();if(p=='susulan')su();if(p=='rank')rk()}
+function go(p){page=p;nav();if(p=='admin')adm();if(p=='susulan')su();if(p=='nsus')ns();if(p=='rank')rk()}
 function hk(){const t=tg($('#hm').value),j=$('#hj').value;$('#hk').innerHTML=opt([['','Semua Kelas'],...D.kelas.filter(k=>k.t==t&&(!j||k.c==j)).map(k=>k.k)])}
 function bars(el,lb,vals,max,fmt){const m=max||Math.max(1,...vals);$(el).innerHTML=vals.map(v=>`<div class="bw"><div class="bar" style="height:${v/m*88}%"><i>${fmt?fmt(v):v}</i></div></div>`).join('');$(lb).innerHTML=lb&&lb.map?'':lb.l.map(x=>`<span>${x}</span>`).join('')}
 function drawBars(el,lel,labels,vals,max){const m=max||Math.max(1,...vals);$(el).innerHTML=vals.map(v=>`<div class="bw"><div class="bar" style="height:${v/m*88}%"><i>${v}</i></div></div>`).join('')||'<p style="color:#64748b">Belum ada data</p>';$(lel).innerHTML=labels.map(x=>`<span>${x}</span>`).join('')}
@@ -124,8 +129,8 @@ const cn=v=>v===''?'z0':v<D.kkm?'z1':'z2';let SU=null;
 function suInit(J){$('#uj').innerHTML=opt(J);['uj','ur','us'].forEach(i=>$('#'+i).onchange=su);$('#ut').onchange=()=>{$('#um').innerHTML='';su()};$('#um').onchange=suR;$('#uq').oninput=suR;
  $('#ub').addEventListener('input',e=>{const i=e.target;if(i.tagName!='INPUT')return;const tr=i.closest('tr');i.parentNode.className=i.value===''?'z0':'z2';tr.querySelector('.kz').textContent=[...tr.querySelectorAll('input')].filter(x=>x.value==='').length});
  $('#ub').addEventListener('keydown',e=>{if(e.key!='Enter'||e.target.tagName!='INPUT')return;e.preventDefault();const l=[...$$(`#ub input[data-c="${e.target.dataset.c}"]`)],n=l[l.indexOf(e.target)+1];if(n){n.focus();n.select()}})}
-async function su(){$('#usv').classList.toggle('hide',!TOK);$('#usc').classList.toggle('hide',!TOK);SU=await rpc('susulan',$('#ut').value,$('#uj').value,$('#ur').value,$('#us').value);const pv=$('#um').value;$('#um').innerHTML=opt([['','Seluruh Mata Pelajaran'],...SU.mapel.map((m,j)=>[j,m])]);$('#um').value=pv;if($('#um').value!==pv)$('#um').value='';suR()}
-function suR(){if(!SU)return;const q=$('#uq').value.toLowerCase(),ed=!!TOK,m=$('#um').value,cols=SU.mapel.map((_,j)=>j).filter(j=>m===''||j==+m);
+async function su(){$('#usv').classList.toggle('hide',!TOK);$('#usc').classList.toggle('hide',!TOK);SU=await rpc('susulan',$('#ut').value,$('#uj').value,$('#ur').value,$('#us').value);const pv=$('#um').value;$('#um').innerHTML=opt(SU.mapel.map((m,j)=>[j,m]));$('#um').value=pv;if(!$('#um').value)$('#um').selectedIndex=0;suR()}
+function suR(){if(!SU)return;const q=$('#uq').value.toLowerCase(),ed=!!TOK,m=$('#um').value,cols=[+m||0];
  const rows=SU.rows.filter(r=>(!q||r.nama.toLowerCase().includes(q)||r.nis.includes(q))&&cols.some(j=>r.v[j]===''));
  const miss=SU.mapel.map((_,j)=>SU.rows.filter(r=>r.v[j]==='').length);let pk='';
  $('#usi').textContent=`${rows.length} siswa belum memiliki nilai (dari ${SU.rows.length} siswa)`;
@@ -134,6 +139,12 @@ function suR(){if(!SU)return;const q=$('#uq').value.toLowerCase(),ed=!!TOK,m=$('
 async function copySu(){toast('Menyalin...');toast(await rpc('salinSusulan',TOK,$('#us').value))}
 async function saveSu(){const ch=[];$$('#ub input').forEach(i=>{if(i.value!==i.dataset.o)ch.push({sheet:SU.sheets[i.dataset.c],nis:i.closest('tr').dataset.n,v:i.value})});
  if(!ch.length)return toast('Tidak ada perubahan');toast(await rpc('saveSusulan',TOK,$('#us').value,ch));su()}
+// ===== NILAI SUSULAN =====
+let NS=[];function nsInit(){['nt','nsm'].forEach(i=>$('#'+i).onchange=nsR);$('#nq').oninput=nsR}
+async function ns(){NS=await rpc('nilaiSusulan');nsR()}
+function nsR(){const t=$('#nt').value,s=$('#nsm').value,q=$('#nq').value.toLowerCase(),r=NS.filter(x=>(!t||x.kelas.split(' ')[0]==t)&&(!s||x.sem==s)&&(!q||(x.nama+x.nis+x.mapel).toLowerCase().includes(q)));
+ $('#nsi').textContent=r.length+' nilai susulan';
+ $('#nb').innerHTML=r.length?`<table class="t"><tr><th>No</th><th>Tanggal Input</th><th>Kelas</th><th>NIS</th><th>Nama</th><th>Mata Pelajaran</th><th>Semester</th><th>Nilai</th><th>Predikat</th><th>Keterangan</th></tr>${r.map((x,i)=>`<tr><td>${i+1}</td><td>${x.tgl}</td><td>${x.kelas}</td><td>${x.nis}</td><td>${esc(x.nama)}</td><td>${esc(x.mapel)}</td><td>${x.sem}</td><td><b>${x.nilai}</b></td><td>${pred(x.nilai)}</td><td>${x.nilai>=D.kkm?'Tuntas':'Belum Tuntas'}</td></tr>`).join('')}</table>`:'<p style="color:#64748b">Belum ada nilai susulan.</p>'}
 // ===== PERINGKAT =====
 function rkInit(){$('#gj').innerHTML=opt(Object.keys(D.jur).map(c=>[c,D.jur[c][0]]));$('#gt').onchange=()=>{gm();rk()};['gl','gj','gr','gm','gs'].forEach(i=>$('#'+i).onchange=()=>{gv();rk()});gm();gv()}
 function gm(){$('#gm').innerHTML=opt([['','Seluruh Mata Pelajaran (rata-rata)'],...D.mapel[$('#gt').value]])}
