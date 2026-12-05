@@ -59,10 +59,12 @@ table.t input{width:100%;padding:5px 7px}table.t input.n{width:70px;text-align:c
 <div class="lg2"><span class="z0">Belum ada nilai</span><span class="z2">Sudah ada nilai</span><b id="usi"></b> • Admin: isi nilai di kolom "Susulan", tekan Enter untuk turun ke siswa berikutnya.</div>
 <div class="sc" id="ub" style="max-height:68vh;overflow:auto"></div></div></section>
 <section id="p-nsus" class="hide"><div class="card"><div class="row">
-<label>Kelas<select id="nt"><option value="">Semua</option><option>X</option><option>XI</option><option>XII</option></select></label>
-<label>Semester<select id="nsm"><option value="">Semua</option><option>Gasal</option><option>Genap</option></select></label>
-<label>Cari<input id="nq" placeholder="nama / NIS / mapel"></label></div>
-<div class="lg2"><b id="nsi"></b> • Nilai yang masuk setelah legger diproses (sumber: sheet Susulan).</div><div class="sc" id="nb"></div></div></section>
+<label>Kelas<select id="nt"><option>X</option><option>XI</option><option>XII</option></select></label><label>Jurusan<select id="nj"></select></label>
+<label>Rombel<select id="nr"><option value="">Semua</option><option>1</option><option>2</option><option>3</option></select></label>
+<label>Semester<select id="nsm"><option>Gasal</option><option>Genap</option></select></label><label>Cari<input id="nq" placeholder="nama / NIS"></label>
+<button class="b g hide" id="nsv" onclick="saveNs()">💾 Simpan Nilai Susulan</button><button class="b l hide" id="nsc" onclick="copyNs()">📋 Perbarui Daftar Sheet Susulan</button></div>
+<div class="lg2"><span class="z0">Belum ada nilai</span><span class="z2">Sudah ada nilai</span><b id="nsi"></b> • Nama diambil dari sheet Susulan. Isi nilai di kolom "Susulan" di kanan tiap mata pelajaran; hasilnya tersimpan di sheet mapel dan sheet Susulan.</div>
+<div class="sc" id="nb" style="max-height:68vh;overflow:auto"></div></div></section>
 <section id="p-rank" class="hide"><div class="card"><div class="row">
 <label>Lingkup<select id="gl"><option value="kelas">Per Kelas</option><option value="jurusan">Per Jurusan</option><option value="angkatan">Per Angkatan</option></select></label>
 <label>Angkatan<select id="gt"><option>X</option><option>XI</option><option>XII</option></select></label><label id="gjw">Jurusan<select id="gj"></select></label>
@@ -73,7 +75,7 @@ table.t input{width:100%;padding:5px 7px}table.t input.n{width:70px;text-align:c
 </main><div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const API_URL='https://script.google.com/macros/s/AKfycbze1Mpo5Kw-09-1j2l-r4tn_G8979lhhxosiJGNUb8_ddvOXk2ioZfL0osrbEvoIslv/exec'; // URL Web App Apps Script (berakhiran /exec)
+const API_URL='https://script.google.com/macros/s/AKfycbxlmt_dXOEHGvQjVlRJ9pz7Ay8SdajgDeuuhpY4nHAGE3s1NlSlUiuxopKSoCak1ECQ/exec'; // URL Web App Apps Script (berakhiran /exec)
 const rpc=(f,...a)=>fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:f,args:a})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);return j.data}).catch(e=>{toast(String(e.message).replace('Error: ',''),1);throw e});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pred=n=>n===''||n==null?'':n<=59?'D':n<=69?'C':n<=74?'B-':n<=79?'B':n<=84?'B+':n<=89?'A-':n<=94?'A':'A+', tg=k=>k.split(' ')[0];
@@ -87,7 +89,7 @@ rpc('init').then(d=>{D=d;
  const J=[['','Semua Jurusan'],...Object.keys(D.jur).map(c=>[c,D.jur[c][0]])];
  $('#hm').innerHTML=mOpts();$('#hj').innerHTML=opt(J);$('#lj').innerHTML=opt(Object.keys(D.jur).map(c=>[c,D.jur[c][0]]));
  ['hm','hj','hk','hs'].forEach(i=>$('#'+i).onchange=i=='hk'||i=='hs'?stat:()=>{hk();stat()});
- $('#lt').onchange=lm;lm();hk();stat();nav();suInit(J);rkInit();nsInit();
+ $('#lt').onchange=lm;lm();hk();stat();nav();suInit(J);rkInit();nsInit(J);
  $('#q').onkeydown=e=>{if(e.key=='Enter')cari()};
 });
 function nav(){const p=[['home','📊 Beranda'],['susulan','📝 Susulan'],['nsus','🗂 Nilai Susulan'],['rank','🏆 Peringkat'],['cari','🔍 Cari Siswa'],['legger','🖨 Legger PSAS'],['admin',TOK?'⚙ Admin':'🔐 Admin']];
@@ -140,11 +142,19 @@ async function copySu(){toast('Menyalin...');toast(await rpc('salinSusulan',TOK,
 async function saveSu(){const ch=[];$$('#ub input').forEach(i=>{if(i.value!==i.dataset.o)ch.push({sheet:SU.sheets[i.dataset.c],nis:i.closest('tr').dataset.n,v:i.value})});
  if(!ch.length)return toast('Tidak ada perubahan');toast(await rpc('saveSusulan',TOK,$('#us').value,ch));su()}
 // ===== NILAI SUSULAN =====
-let NS=[];function nsInit(){['nt','nsm'].forEach(i=>$('#'+i).onchange=nsR);$('#nq').oninput=nsR}
-async function ns(){NS=await rpc('nilaiSusulan');nsR()}
-function nsR(){const t=$('#nt').value,s=$('#nsm').value,q=$('#nq').value.toLowerCase(),r=NS.filter(x=>(!t||x.kelas.split(' ')[0]==t)&&(!s||x.sem==s)&&(!q||(x.nama+x.nis+x.mapel).toLowerCase().includes(q)));
- $('#nsi').textContent=r.length+' nilai susulan';
- $('#nb').innerHTML=r.length?`<table class="t"><tr><th>No</th><th>Tanggal Input</th><th>Kelas</th><th>NIS</th><th>Nama</th><th>Mata Pelajaran</th><th>Semester</th><th>Nilai</th><th>Predikat</th><th>Keterangan</th></tr>${r.map((x,i)=>`<tr><td>${i+1}</td><td>${x.tgl}</td><td>${x.kelas}</td><td>${x.nis}</td><td>${esc(x.nama)}</td><td>${esc(x.mapel)}</td><td>${x.sem}</td><td><b>${x.nilai}</b></td><td>${pred(x.nilai)}</td><td>${x.nilai>=D.kkm?'Tuntas':'Belum Tuntas'}</td></tr>`).join('')}</table>`:'<p style="color:#64748b">Belum ada nilai susulan.</p>'}
+let NS=null;
+function nsInit(J){$('#nj').innerHTML=opt(J);['nt','nj','nr','nsm'].forEach(i=>$('#'+i).onchange=ns);$('#nq').oninput=nsR;
+ $('#nb').addEventListener('input',e=>{const i=e.target;if(i.tagName!='INPUT')return;i.parentNode.className=i.value===''?'z0':'z2'});
+ $('#nb').addEventListener('keydown',e=>{if(e.key!='Enter'||e.target.tagName!='INPUT')return;e.preventDefault();const l=[...$$(`#nb input[data-c="${e.target.dataset.c}"]`)],n=l[l.indexOf(e.target)+1];if(n){n.focus();n.select()}})}
+async function ns(){$('#nsv').classList.toggle('hide',!TOK);$('#nsc').classList.toggle('hide',!TOK);NS=await rpc('nilaiSusulan',$('#nt').value,$('#nj').value,$('#nr').value,$('#nsm').value);nsR()}
+function nsR(){if(!NS)return;const q=$('#nq').value.toLowerCase(),ed=!!TOK,rows=NS.rows.filter(r=>!q||r.nama.toLowerCase().includes(q)||r.nis.includes(q));let pk='';
+ const miss=NS.mapel.map((_,j)=>NS.rows.filter(r=>r.v[j]==='').length);
+ $('#nsi').textContent=`${rows.length} siswa dalam sheet Susulan`;
+ $('#nb').innerHTML=rows.length?`<table class="t su"><thead><tr><th class="s1">No</th><th class="s2">Kelas</th><th class="s3">Nama</th><th>NIS</th>${NS.mapel.map((m,j)=>`<th class="mh" title="${esc(NS.sheets[j])}">${esc(m.replace(/^[AB]\. /,''))}<br><small>kosong: ${miss[j]}</small></th><th class="mh">Susulan</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>{const nk=r.kelas!=pk;pk=r.kelas;
+ return `<tr class="${nk?'nk':''}" data-n="${r.nis}"><td class="s1">${i+1}</td><td class="s2">${r.kelas}</td><td class="s3">${esc(r.nama)}</td><td>${r.nis}</td>${NS.mapel.map((_,j)=>{const v=r.v[j],s=r.s[j];return `<td class="${v===''?'z0':'z2'}">${v===''?'Belum':v}</td><td class="${s===''?(v===''?'z0':''):'z2'}">${ed&&(v===''||s!=='')?`<input class="n" type="number" min="0" max="100" data-c="${j}" data-o="${s}" value="${s}">`:''}</td>`}).join('')}</tr>`}).join('')}</tbody></table>`:'<p style="color:#64748b;margin:8px">Belum ada nama di sheet Susulan untuk pilihan ini. Admin: klik "Perbarui Daftar Sheet Susulan".</p>'}
+async function saveNs(){const ch=[];$$('#nb input').forEach(i=>{if(i.value!==i.dataset.o)ch.push({sheet:NS.sheets[i.dataset.c],nis:i.closest('tr').dataset.n,v:i.value})});
+ if(!ch.length)return toast('Tidak ada perubahan');toast(await rpc('saveSusulan',TOK,$('#nsm').value,ch));ns()}
+async function copyNs(){toast('Memperbarui...');toast(await rpc('salinSusulan',TOK,$('#nsm').value));ns()}
 // ===== PERINGKAT =====
 function rkInit(){$('#gj').innerHTML=opt(Object.keys(D.jur).map(c=>[c,D.jur[c][0]]));$('#gt').onchange=()=>{gm();rk()};['gl','gj','gr','gm','gs'].forEach(i=>$('#'+i).onchange=()=>{gv();rk()});gm();gv()}
 function gm(){$('#gm').innerHTML=opt([['','Seluruh Mata Pelajaran (rata-rata)'],...D.mapel[$('#gt').value]])}
