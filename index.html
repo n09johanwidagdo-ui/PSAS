@@ -26,6 +26,7 @@ table.t input{width:100%;padding:5px 7px}table.t input.n{width:70px;text-align:c
 .su th{position:sticky;top:0;background:#f1f5f9;z-index:2;font-size:11px;vertical-align:bottom}.su td{padding:3px 5px}.su .mh{min-width:78px;text-align:center}.su td:nth-child(n+5){text-align:center}
 .su .s1,.su .s2,.su .s3{position:sticky;background:#fff;z-index:1}.su th.s1,.su th.s2,.su th.s3{z-index:3;background:#f1f5f9}.su .s1{left:0;min-width:36px}.su .s2{left:36px;min-width:64px}.su .s3{left:100px;min-width:210px}
 .su tr.nk td{border-top:2px solid #94a3b8}.su input.n{width:58px}.z0{background:#fee2e2!important}.z1{background:#fef3c7!important}.z2{background:#dcfce7!important}.kz,.kb{font-weight:600}.lg2{font-size:12px;color:var(--mut);margin:10px 0}.lg2 span{padding:2px 8px;border-radius:6px;margin-right:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#fee2e2;border-radius:8px;padding:3px 8px;margin:2px;font-size:12px}.chip input{width:58px;padding:3px 5px}.su td.ch{text-align:left;min-width:260px}
 @page{size:A4 portrait;margin:12mm}
 @media print{body.printing *{visibility:hidden}body.printing .pr,body.printing .pr *{visibility:visible}.pr{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none;padding:0}.pr .lo{left:0;top:0}}
 </style></head><body>
@@ -63,7 +64,7 @@ table.t input{width:100%;padding:5px 7px}table.t input.n{width:70px;text-align:c
 <label>Rombel<select id="nr"><option value="">Semua</option><option>1</option><option>2</option><option>3</option></select></label>
 <label>Semester<select id="nsm"><option>Gasal</option><option>Genap</option></select></label><label>Cari<input id="nq" placeholder="nama / NIS"></label>
 <button class="b g hide" id="nsv" onclick="saveNs()">💾 Simpan Nilai Susulan</button><button class="b l hide" id="nsc" onclick="copyNs()">📋 Perbarui Daftar Sheet Susulan</button></div>
-<div class="lg2"><span class="z0">Belum ada nilai</span><span class="z2">Sudah ada nilai</span><b id="nsi"></b> • Nama diambil dari sheet Susulan. Isi nilai di kolom "Susulan" di kanan tiap mata pelajaran; hasilnya tersimpan di sheet mapel dan sheet Susulan.</div>
+<div class="lg2"><b id="nsi"></b> • Daftar nama dari sheet Susulan beserta mata pelajaran yang belum ada nilai. Admin: isi nilai pada kotak di samping nama mapel, nilai tersimpan di sheet Susulan (dan sheet mata pelajaran).</div>
 <div class="sc" id="nb" style="max-height:68vh;overflow:auto"></div></div></section>
 <section id="p-rank" class="hide"><div class="card"><div class="row">
 <label>Lingkup<select id="gl"><option value="kelas">Per Kelas</option><option value="jurusan">Per Jurusan</option><option value="angkatan">Per Angkatan</option></select></label>
@@ -144,14 +145,14 @@ async function saveSu(){const ch=[];$$('#ub input').forEach(i=>{if(i.value!==i.d
 // ===== NILAI SUSULAN =====
 let NS=null;
 function nsInit(J){$('#nj').innerHTML=opt(J);['nt','nj','nr','nsm'].forEach(i=>$('#'+i).onchange=ns);$('#nq').oninput=nsR;
- $('#nb').addEventListener('input',e=>{const i=e.target;if(i.tagName!='INPUT')return;i.parentNode.className=i.value===''?'z0':'z2'});
- $('#nb').addEventListener('keydown',e=>{if(e.key!='Enter'||e.target.tagName!='INPUT')return;e.preventDefault();const l=[...$$(`#nb input[data-c="${e.target.dataset.c}"]`)],n=l[l.indexOf(e.target)+1];if(n){n.focus();n.select()}})}
+ $('#nb').addEventListener('input',e=>{const i=e.target;if(i.tagName=='INPUT')i.parentNode.style.background=i.value===''?'':'#dcfce7'});
+ $('#nb').addEventListener('keydown',e=>{if(e.key!='Enter'||e.target.tagName!='INPUT')return;e.preventDefault();const l=[...$$('#nb input')],n=l[l.indexOf(e.target)+1];if(n){n.focus();n.select()}})}
 async function ns(){$('#nsv').classList.toggle('hide',!TOK);$('#nsc').classList.toggle('hide',!TOK);NS=await rpc('nilaiSusulan',$('#nt').value,$('#nj').value,$('#nr').value,$('#nsm').value);nsR()}
-function nsR(){if(!NS)return;const q=$('#nq').value.toLowerCase(),ed=!!TOK,rows=NS.rows.filter(r=>!q||r.nama.toLowerCase().includes(q)||r.nis.includes(q));let pk='';
- const miss=NS.mapel.map((_,j)=>NS.rows.filter(r=>r.v[j]==='').length);
- $('#nsi').textContent=`${rows.length} siswa dalam sheet Susulan`;
- $('#nb').innerHTML=rows.length?`<table class="t su"><thead><tr><th class="s1">No</th><th class="s2">Kelas</th><th class="s3">Nama</th><th>NIS</th>${NS.mapel.map((m,j)=>`<th class="mh" title="${esc(NS.sheets[j])}">${esc(m.replace(/^[AB]\. /,''))}<br><small>kosong: ${miss[j]}</small></th><th class="mh">Susulan</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>{const nk=r.kelas!=pk;pk=r.kelas;
- return `<tr class="${nk?'nk':''}" data-n="${r.nis}"><td class="s1">${i+1}</td><td class="s2">${r.kelas}</td><td class="s3">${esc(r.nama)}</td><td>${r.nis}</td>${NS.mapel.map((_,j)=>{const v=r.v[j],s=r.s[j];return `<td class="${v===''?'z0':'z2'}">${v===''?'Belum':v}</td><td class="${s===''?(v===''?'z0':''):'z2'}">${ed&&(v===''||s!=='')?`<input class="n" type="number" min="0" max="100" data-c="${j}" data-o="${s}" value="${s}">`:''}</td>`}).join('')}</tr>`}).join('')}</tbody></table>`:'<p style="color:#64748b;margin:8px">Belum ada nama di sheet Susulan untuk pilihan ini. Admin: klik "Perbarui Daftar Sheet Susulan".</p>'}
+function nsR(){if(!NS)return;const q=$('#nq').value.toLowerCase(),ed=!!TOK;let pk='';
+ const rows=NS.rows.map(r=>({r,m:NS.mapel.map((_,j)=>j).filter(j=>r.v[j]==='')})).filter(x=>x.m.length&&(!q||x.r.nama.toLowerCase().includes(q)||x.r.nis.includes(q)));
+ $('#nsi').textContent=`${rows.length} siswa belum memiliki nilai`;
+ $('#nb').innerHTML=rows.length?`<table class="t su"><thead><tr><th class="s1">No</th><th class="s2">Kelas</th><th class="s3">Nama</th><th>NIS</th><th>Mata Pelajaran Belum Ada Nilai</th><th>Jml</th></tr></thead><tbody>${rows.map(({r,m},i)=>{const nk=r.kelas!=pk;pk=r.kelas;
+ return `<tr class="${nk?'nk':''}" data-n="${r.nis}"><td class="s1">${i+1}</td><td class="s2">${r.kelas}</td><td class="s3">${esc(r.nama)}</td><td>${r.nis}</td><td class="ch">${m.map(j=>`<span class="chip">${esc(NS.mapel[j].replace(/^[AB]\. /,''))}${ed?` <input class="n" type="number" min="0" max="100" data-c="${j}" data-o="${r.s[j]}" value="${r.s[j]}">`:''}</span>`).join('')}</td><td>${m.length}</td></tr>`}).join('')}</tbody></table>`:'<p style="color:#64748b;margin:8px">Tidak ada siswa yang belum memiliki nilai untuk pilihan ini. Admin: klik "Perbarui Daftar Sheet Susulan" untuk menyusun ulang daftar.</p>'}
 async function saveNs(){const ch=[];$$('#nb input').forEach(i=>{if(i.value!==i.dataset.o)ch.push({sheet:NS.sheets[i.dataset.c],nis:i.closest('tr').dataset.n,v:i.value})});
  if(!ch.length)return toast('Tidak ada perubahan');toast(await rpc('saveSusulan',TOK,$('#nsm').value,ch));ns()}
 async function copyNs(){toast('Memperbarui...');toast(await rpc('salinSusulan',TOK,$('#nsm').value));ns()}
