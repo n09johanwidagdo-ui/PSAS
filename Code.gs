@@ -23,7 +23,7 @@ const kepsek = () => { const p = PropertiesService.getScriptProperties(); return
 const mapelAll = () => ({ X: sn('X'), XI: sn('XI'), XII: sn('XII') });
 const chk = s => { if (s && ALL().indexOf(s) < 0) throw new Error('Mata pelajaran tidak valid'); };
 // ===== AKUN & HAK AKSES (sheet "Pengaturan") =====
-const MENUS = ['beranda', 'susulan', 'nilaisusulan', 'peringkat', 'carisiswa', 'legger', 'transkrip', 'admin'];
+const MENUS = ['beranda', 'susulan', 'nilaisusulan', 'peringkat', 'carisiswa', 'legger', 'admin'];
 /** Cek sesi + hak akses. need: kosong = menu 'admin'; '!' = khusus admin; 'a,b' = salah satu menu tsb. Admin selalu boleh. */
 const A = (t, need) => {
   const j = CacheService.getScriptCache().get('t_' + t); let u = null; try { u = JSON.parse(j); } catch (e) {}
@@ -178,7 +178,7 @@ function sinkron0(tl) {
       if (lama) s.deleteColumn(3);
       if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, 4).clearContent();
       s.getRange(1, 1, 1, 4).setValues([['NIS', 'Nama', 'Gasal', 'Genap']]);
-      const cur = {}; st.forEach(r => cur[String(r[0])] = 1); // riwayat nilai siswa yang sudah naik kelas tetap disimpan (untuk Transkrip)
+      const cur = {}; st.forEach(r => cur[String(r[0])] = 1); // riwayat nilai siswa yang sudah naik kelas tetap disimpan
       const keys = st.map(r => String(r[0])).concat(Object.keys(old).filter(k => !cur[k] && allN[k] && (old[k][0] !== '' || old[k][1] !== '')));
       if (!keys.length) return;
       const out = keys.map((k, i) => { const o = old[k] || ['', '']; return [k, '=IFERROR(VLOOKUP($A' + (i + 2) + ',Siswa!$A:$C,2,FALSE),"")', o[0], o[1]]; });
@@ -381,34 +381,7 @@ function setKepsek(tok, nama, nip) {
   A(tok); const p = PropertiesService.getScriptProperties(); p.setProperty('KEPSEK_NAMA', String(nama).trim()); p.setProperty('KEPSEK_NIP', String(nip).trim());
   return { msg: 'Data Kepala Sekolah disimpan', kepsek: kepsek() };
 }
-// ===== TRANSKRIP =====
-function cariSiswa(q) {
-  q = String(q).trim().toLowerCase(); if (q.length < 2) return [];
-  return data('Siswa').filter(r => String(r[0]).toLowerCase() == q || String(r[1]).toLowerCase().indexOf(q) >= 0).slice(0, 15).map(r => ({ nis: String(r[0]), nama: r[1], kelas: r[2] }));
-}
-function saveBio(tok, nis, ttl, ortu, nisn, ijazah) {
-  A(tok, 'transkrip'); const i = data('Siswa').findIndex(r => String(r[0]) == String(nis)); if (i < 0) throw new Error('Siswa tidak ditemukan');
-  SS().getSheetByName('Siswa').getRange(i + 2, 4, 1, 4).setValues([[ttl, ortu, nisn, ijazah]]); return 'Biodata tersimpan';
-}
-/** Transkrip: semester 1-2 = kelas X, 3-4 = XI, 5-6 = XII (Gasal/Genap). Rata-rata = rerata semester yang terisi. PSAJ = nilai sheet PSAJ bila mapel ada di semester 5, selain itu = rata-rata. */
-function transkrip(nis) {
-  nis = String(nis); const sw = data('Siswa').find(r => String(r[0]) == nis); if (!sw) throw new Error('Siswa tidak ditemukan');
-  const code = String(sw[2]).split(' ')[1][0], T = ['X', 'XI', 'XII'], u = {}, order = [];
-  mapelList().forEach(m => { const ti = T.indexOf(m[0]); if (ti < 0) return;
-    if (!u[m[1]]) { u[m[1]] = { nama: m[1], kel: m[3] || kelDefault(m[1]), ex: [false, false, false], v: ['', '', '', '', '', ''] }; order.push(m[1]); }
-    const o = u[m[1]]; o.ex[ti] = true; const r = data(m[2]).find(x => String(x[0]) == nis); if (r) { o.v[ti * 2] = r[2]; o.v[ti * 2 + 1] = r[3]; } });
-  let ps = {}; const psS = SS().getSheetByName('PSAJ ' + JUR[code][0]);
-  if (psS && psS.getLastRow() > 1) { const v = psS.getDataRange().getValues(), row = v.slice(1).find(x => String(x[0]) == nis); if (row) v[0].forEach((h, j) => { if (j >= 2 && row[j] !== '') ps[h] = Number(row[j]); }); }
-  const rd = x => Math.round(x * 100) / 100;
-  const groups = KELOMPOK.map(k => ({ kel: k, items: order.filter(n => u[n].kel === k).map(n => { const o = u[n];
-    const s = o.v.map((v, i) => !o.ex[i >> 1] ? '-' : (v === '' || v == null ? '' : Number(v))), nums = s.filter(x => typeof x === 'number');
-    const avg = nums.length ? rd(nums.reduce((a, b) => a + b, 0) / nums.length) : '';
-    return { nama: n, s, avg, psaj: o.ex[2] ? (ps[n] ?? '') : avg }; }) }));
-  return { s: { nis, nama: sw[1], kelas: sw[2], jur: JUR[code][1], ttl: sw[3] ?? '', ortu: sw[4] ?? '', nisn: sw[5] ?? '', ijazah: sw[6] ?? '' }, groups, kepsek: kepsek() };
-}
-
-// ===== API JSON untuk frontend di Netlify (fetch POST) =====
-const API = { init, login, getKelas, statistik, cari, saveNilai, listSiswa, saveSiswa, delSiswa, importSiswa, saveWali, addMapel, editMapel, delMapel, susulan, saveSusulan, peringkat, cariSiswa, transkrip, saveBio, getPSAJ, savePSAJ, setKepsek, setKKM, gantiPassword, salinSusulan, nilaiSusulan, tamu, me, listAkun, saveAkun };
+const API = { init, login, getKelas, statistik, cari, saveNilai, listSiswa, saveSiswa, delSiswa, importSiswa, saveWali, addMapel, editMapel, delMapel, susulan, saveSusulan, peringkat, getPSAJ, savePSAJ, setKepsek, setKKM, gantiPassword, salinSusulan, nilaiSusulan, tamu, me, listAkun, saveAkun };
 function doPost(e) {
   let out;
   try {
